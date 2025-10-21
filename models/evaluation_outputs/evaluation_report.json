@@ -1,0 +1,326 @@
+{
+    "test_loss": 1.7558547915052622,
+    "crop_accuracy": 0.891516871649322,
+    "disease_accuracy": 0.7527593818984547,
+    "overall_accuracy": 0.8221381267738883,
+    "crop_macro_f1": 0.728010767379411,
+    "disease_macro_f1": 0.6594735491659264,
+    "crop_report": {
+        " cotton": {
+            "precision": 0.5614035087719298,
+            "recall": 0.8888888888888888,
+            "f1-score": 0.6881720430107527,
+            "support": 36.0
+        },
+        "brownspot": {
+            "precision": 0.5833333333333334,
+            "recall": 0.7777777777777778,
+            "f1-score": 0.6666666666666666,
+            "support": 9.0
+        },
+        "common_rust": {
+            "precision": 0.32432432432432434,
+            "recall": 0.6666666666666666,
+            "f1-score": 0.43636363636363634,
+            "support": 18.0
+        },
+        "cotton": {
+            "precision": 0.9654403567447045,
+            "recall": 0.8900308324768756,
+            "f1-score": 0.9262032085561497,
+            "support": 973.0
+        },
+        "curl": {
+            "precision": 0.8617021276595744,
+            "recall": 1.0,
+            "f1-score": 0.9257142857142857,
+            "support": 81.0
+        },
+        "gray_leaf_spot": {
+            "precision": 0.5806451612903226,
+            "recall": 0.9,
+            "f1-score": 0.7058823529411765,
+            "support": 20.0
+        },
+        "maize": {
+            "precision": 0.941747572815534,
+            "recall": 0.9107981220657277,
+            "f1-score": 0.9260143198090692,
+            "support": 426.0
+        },
+        "rice": {
+            "precision": 0.8085106382978723,
+            "recall": 0.5757575757575758,
+            "f1-score": 0.672566371681416,
+            "support": 66.0
+        },
+        "smut": {
+            "precision": 0.4126984126984127,
+            "recall": 0.65,
+            "f1-score": 0.5048543689320388,
+            "support": 40.0
+        },
+        "sugarcane": {
+            "precision": 0.9817629179331308,
+            "recall": 0.9281609195402298,
+            "f1-score": 0.9542097488921714,
+            "support": 348.0
+        },
+        "tungro": {
+            "precision": 0.5625,
+            "recall": 1.0,
+            "f1-score": 0.72,
+            "support": 9.0
+        },
+        "wheat": {
+            "precision": 0.8052325581395349,
+            "recall": 0.7780898876404494,
+            "f1-score": 0.7914285714285715,
+            "support": 356.0
+        },
+        "wheat___healthy": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 0.0
+        },
+        "wheat___yellow_rust": {
+            "precision": 0.76,
+            "recall": 1.0,
+            "f1-score": 0.8636363636363636,
+            "support": 19.0
+        },
+        "wilt": {
+            "precision": 0.9269911504424779,
+            "recall": 1.0,
+            "f1-score": 0.9621125143513203,
+            "support": 419.0
+        },
+        "worm": {
+            "precision": 0.9203539823008849,
+            "recall": 0.8888888888888888,
+            "f1-score": 0.9043478260869565,
+            "support": 351.0
+        },
+        "accuracy": 0.891516871649322,
+        "macro avg": {
+            "precision": 0.6872903777970023,
+            "recall": 0.8034412224814425,
+            "f1-score": 0.728010767379411,
+            "support": 3171.0
+        },
+        "weighted avg": {
+            "precision": 0.9089905510718648,
+            "recall": 0.891516871649322,
+            "f1-score": 0.8972704213429608,
+            "support": 3171.0
+        }
+    },
+    "disease_report": {
+        "american bollworm": {
+            "precision": 0.75,
+            "recall": 0.04777070063694268,
+            "f1-score": 0.08982035928143713,
+            "support": 314.0
+        },
+        "anthracnose": {
+            "precision": 0.06923076923076923,
+            "recall": 0.9,
+            "f1-score": 0.12857142857142856,
+            "support": 10.0
+        },
+        "aphid": {
+            "precision": 0.83984375,
+            "recall": 0.6615384615384615,
+            "f1-score": 0.7401032702237521,
+            "support": 325.0
+        },
+        "army": {
+            "precision": 0.967948717948718,
+            "recall": 0.8603988603988604,
+            "f1-score": 0.9110105580693816,
+            "support": 351.0
+        },
+        "bacterial_blight": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 0.0
+        },
+        "becterial blight": {
+            "precision": 0.25,
+            "recall": 0.045454545454545456,
+            "f1-score": 0.07692307692307693,
+            "support": 22.0
+        },
+        "black rust": {
+            "precision": 0.7058823529411765,
+            "recall": 0.6857142857142857,
+            "f1-score": 0.6956521739130435,
+            "support": 70.0
+        },
+        "blast": {
+            "precision": 0.925,
+            "recall": 0.8409090909090909,
+            "f1-score": 0.8809523809523809,
+            "support": 44.0
+        },
+        "bollrot": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1-score": 0.6666666666666666,
+            "support": 2.0
+        },
+        "bollworm": {
+            "precision": 0.3333333333333333,
+            "recall": 0.6,
+            "f1-score": 0.42857142857142855,
+            "support": 10.0
+        },
+        "brown leaf rust": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 15.0
+        },
+        "ear rot": {
+            "precision": 0.8,
+            "recall": 0.8888888888888888,
+            "f1-score": 0.8421052631578947,
+            "support": 18.0
+        },
+        "fall armyworm": {
+            "precision": 0.6826923076923077,
+            "recall": 0.9342105263157895,
+            "f1-score": 0.7888888888888889,
+            "support": 76.0
+        },
+        "flag": {
+            "precision": 0.46153846153846156,
+            "recall": 1.0,
+            "f1-score": 0.631578947368421,
+            "support": 24.0
+        },
+        "leaf": {
+            "precision": 0.8526315789473684,
+            "recall": 0.8350515463917526,
+            "f1-score": 0.84375,
+            "support": 97.0
+        },
+        "leaf blight": {
+            "precision": 0.45652173913043476,
+            "recall": 0.6,
+            "f1-score": 0.5185185185185185,
+            "support": 35.0
+        },
+        "mealy bug": {
+            "precision": 0.7088607594936709,
+            "recall": 0.9655172413793104,
+            "f1-score": 0.8175182481751825,
+            "support": 58.0
+        },
+        "mite": {
+            "precision": 0.8857142857142857,
+            "recall": 0.8157894736842105,
+            "f1-score": 0.8493150684931506,
+            "support": 38.0
+        },
+        "mosaic": {
+            "precision": 0.6962025316455697,
+            "recall": 0.8333333333333334,
+            "f1-score": 0.7586206896551724,
+            "support": 66.0
+        },
+        "none": {
+            "precision": 0.9760956175298805,
+            "recall": 0.8477508650519031,
+            "f1-score": 0.9074074074074074,
+            "support": 578.0
+        },
+        "pink bollworm": {
+            "precision": 0.7575757575757576,
+            "recall": 0.8928571428571429,
+            "f1-score": 0.819672131147541,
+            "support": 28.0
+        },
+        "powdery mildew": {
+            "precision": 0.3894736842105263,
+            "recall": 0.8809523809523809,
+            "f1-score": 0.5401459854014599,
+            "support": 42.0
+        },
+        "red  bug": {
+            "precision": 1.0,
+            "recall": 0.9545454545454546,
+            "f1-score": 0.9767441860465116,
+            "support": 44.0
+        },
+        "redrot": {
+            "precision": 0.9554140127388535,
+            "recall": 0.9803921568627451,
+            "f1-score": 0.967741935483871,
+            "support": 153.0
+        },
+        "redrust": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 31.0
+        },
+        "scab": {
+            "precision": 0.5833333333333334,
+            "recall": 0.9130434782608695,
+            "f1-score": 0.711864406779661,
+            "support": 23.0
+        },
+        "stem borer": {
+            "precision": 0.9512195121951219,
+            "recall": 0.6842105263157895,
+            "f1-score": 0.7959183673469388,
+            "support": 57.0
+        },
+        "stem fly": {
+            "precision": 0.8412698412698413,
+            "recall": 0.8548387096774194,
+            "f1-score": 0.848,
+            "support": 62.0
+        },
+        "thirps": {
+            "precision": 0.6,
+            "recall": 0.9166666666666666,
+            "f1-score": 0.7252747252747253,
+            "support": 36.0
+        },
+        "unknown": {
+            "precision": 0.9515418502202643,
+            "recall": 0.8744939271255061,
+            "f1-score": 0.9113924050632911,
+            "support": 494.0
+        },
+        "whitefly": {
+            "precision": 0.4,
+            "recall": 0.9545454545454546,
+            "f1-score": 0.5637583892617449,
+            "support": 44.0
+        },
+        "yellow rust": {
+            "precision": 0.6,
+            "recall": 0.75,
+            "f1-score": 0.6666666666666666,
+            "support": 4.0
+        },
+        "accuracy": 0.7527593818984547,
+        "macro avg": {
+            "precision": 0.6684788811465523,
+            "recall": 0.7349648036720877,
+            "f1-score": 0.6594735491659264,
+            "support": 3171.0
+        },
+        "weighted avg": {
+            "precision": 0.8517787230610259,
+            "recall": 0.7527593818984547,
+            "f1-score": 0.7615466486595586,
+            "support": 3171.0
+        }
+    }
+}

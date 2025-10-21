@@ -29,17 +29,100 @@ load_dotenv()
 api_key = os.getenv("GROQ_API_KEY")
 
 
+# # ----- Image Upload Section -----
+# uploaded_image = st.file_uploader("📷 Upload an image of the diseased crop", type=["jpg", "png"])
+
+# if uploaded_image:
+#     st.image(uploaded_image, caption="Uploaded Image", use_container_width=True)
+    
+
+#     # Paths
+#     MODEL_PATH = "models/crop_disease_resnet18.pth"
+#     CROP_ENCODER_PATH = "models/crop_label_encoder.pkl"
+#     DISEASE_ENCODER_PATH = "models/disease_label_encoder.pkl"
+
+#     # Set device and verify GPU
+#     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+#     print(f"Using device: {device}")
+#     if device.type == "cuda":
+#         print(f"GPU Name: {torch.cuda.get_device_name(0)}")
+#         print(f"CUDA Version: {torch.version.cuda}")
+#     else:
+#         print("Warning: GPU not detected. Prediction will run on CPU, which is slower.")
+
+#     # Load encoders
+#     crop_encoder = joblib.load(CROP_ENCODER_PATH)
+#     disease_encoder = joblib.load(DISEASE_ENCODER_PATH)
+
+#     # Define transform (same as training)
+#     transform = transforms.Compose([
+#         transforms.Resize((224, 224)),
+#         transforms.ToTensor(),
+#         transforms.Normalize([0.485, 0.456, 0.406],
+#                             [0.229, 0.224, 0.225])
+#     ])
+
+#     # Custom Fully Connected Layer (must match training script)
+#     class CustomFC(nn.Module):
+#         def __init__(self, in_features, num_crops, num_diseases):
+#             super(CustomFC, self).__init__()
+#             self.crop = nn.Linear(in_features, num_crops)
+#             self.disease = nn.Linear(in_features, num_diseases)
+
+#         def forward(self, x):
+#             return {
+#                 "crop": self.crop(x),
+#                 "disease": self.disease(x)
+#             }
+
+#     # Load model
+#     model = models.resnet18(weights=None)  # Use weights=None since we load custom weights
+#     num_crops = len(crop_encoder.classes_)
+#     num_diseases = len(disease_encoder.classes_)
+#     in_features = model.fc.in_features
+#     model.fc = CustomFC(in_features, num_crops, num_diseases)  # Use CustomFC instead of ModuleDict
+#     model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
+#     model.to(device)
+#     model.eval()
+
+#     # Image prediction
+#     image = Image.open(uploaded_image).convert("RGB")
+#     input_tensor = transform(image).unsqueeze(0).to(device, non_blocking=True)
+
+#     with torch.no_grad():
+#         outputs = model(input_tensor)
+#         crop_output, disease_output = outputs["crop"], outputs["disease"]
+#         pred_crop_idx = crop_output.argmax(1).item()
+#         pred_disease_idx = disease_output.argmax(1).item()
+
+#         predicted_crop = crop_encoder.inverse_transform([pred_crop_idx])[0]
+#         predicted_disease = disease_encoder.inverse_transform([pred_disease_idx])[0]
+
+#     # Adjust disease name if "none"
+#     if predicted_disease == "none":
+#         predicted_disease = "healthy"
+
+#     # Store in session state (optional if used elsewhere)
+#     st.session_state["predicted_crop"] = predicted_crop
+#     st.session_state["predicted_disease"] = predicted_disease
+
+#     # Display prediction
+#     st.markdown("### 🧠 ML Prediction")
+#     st.success(f"🟢 Crop: **{predicted_crop.title()}**")
+#     st.error(f"🔴 Disease: **{predicted_disease.title()}**")
+    
+    
+    
 # ----- Image Upload Section -----
 uploaded_image = st.file_uploader("📷 Upload an image of the diseased crop", type=["jpg", "png"])
 
 if uploaded_image:
     st.image(uploaded_image, caption="Uploaded Image", use_container_width=True)
     
-
-    # Paths
-    MODEL_PATH = "models/crop_disease_resnet18.pth"
-    CROP_ENCODER_PATH = "models/crop_label_encoder.pkl"
-    DISEASE_ENCODER_PATH = "models/disease_label_encoder.pkl"
+    # Paths - UPDATED
+    MODEL_PATH = "models/new_crop_disease_resnet18.pth"
+    CROP_ENCODER_PATH = "models/new_crop_encoder.pkl"  # Changed filename
+    DISEASE_ENCODER_PATH = "models/new_disease_encoder.pkl"  # Changed filename
 
     # Set device and verify GPU
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -50,48 +133,55 @@ if uploaded_image:
     else:
         print("Warning: GPU not detected. Prediction will run on CPU, which is slower.")
 
-    # Load encoders
-    crop_encoder = joblib.load(CROP_ENCODER_PATH)
-    disease_encoder = joblib.load(DISEASE_ENCODER_PATH)
+    # Load encoders - USING PICKLE NOW
+    import pickle
+    with open(CROP_ENCODER_PATH, "rb") as f:
+        crop_encoder = pickle.load(f)
+    with open(DISEASE_ENCODER_PATH, "rb") as f:
+        disease_encoder = pickle.load(f)
 
-    # Define transform (same as training)
+    # Define transform - UPDATED TO MATCH TRAINING (160x160)
     transform = transforms.Compose([
-        transforms.Resize((224, 224)),
+        transforms.Resize((160, 160)),  # Changed from 224 to 160
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406],
                             [0.229, 0.224, 0.225])
     ])
 
-    # Custom Fully Connected Layer (must match training script)
-    class CustomFC(nn.Module):
-        def __init__(self, in_features, num_crops, num_diseases):
-            super(CustomFC, self).__init__()
-            self.crop = nn.Linear(in_features, num_crops)
-            self.disease = nn.Linear(in_features, num_diseases)
+    # NEW MODEL CLASS - Must match training script exactly
+    class DualHeadResNet(nn.Module):
+        def __init__(self, backbone="resnet18", num_crops=10, num_diseases=15):
+            super().__init__()
+            # Using timm like in training
+            import timm
+            self.base = timm.create_model(backbone, pretrained=False)  # No pretrained weights
+            in_features = self.base.num_features
+            self.base.reset_classifier(0)  # Remove default classifier
+
+            self.crop_head = nn.Linear(in_features, num_crops)
+            self.disease_head = nn.Linear(in_features, num_diseases)
 
         def forward(self, x):
-            return {
-                "crop": self.crop(x),
-                "disease": self.disease(x)
-            }
+            feats = self.base(x)
+            return self.crop_head(feats), self.disease_head(feats)
 
-    # Load model
-    model = models.resnet18(weights=None)  # Use weights=None since we load custom weights
+    # Load model - UPDATED
     num_crops = len(crop_encoder.classes_)
     num_diseases = len(disease_encoder.classes_)
-    in_features = model.fc.in_features
-    model.fc = CustomFC(in_features, num_crops, num_diseases)  # Use CustomFC instead of ModuleDict
+    
+    model = DualHeadResNet(backbone="resnet18", num_crops=num_crops, num_diseases=num_diseases)
     model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
     model.to(device)
     model.eval()
 
-    # Image prediction
+    # Image prediction - UPDATED OUTPUT FORMAT
     image = Image.open(uploaded_image).convert("RGB")
     input_tensor = transform(image).unsqueeze(0).to(device, non_blocking=True)
 
     with torch.no_grad():
-        outputs = model(input_tensor)
-        crop_output, disease_output = outputs["crop"], outputs["disease"]
+        crop_output, disease_output = model(input_tensor)  # Returns tuple now, not dict
+        
+        # Get predictions
         pred_crop_idx = crop_output.argmax(1).item()
         pred_disease_idx = disease_output.argmax(1).item()
 
@@ -111,7 +201,7 @@ if uploaded_image:
     st.success(f"🟢 Crop: **{predicted_crop.title()}**")
     st.error(f"🔴 Disease: **{predicted_disease.title()}**")
     
-    
+
 
     # ----- AI-Based Treatment Advisory -----
     st.markdown("### 💊 AI-Based Treatment Advisory")
