@@ -17,7 +17,6 @@ import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset, Subset
 from torchvision import transforms, models
 from torchvision.datasets import ImageFolder
-from torch.cuda.amp import GradScaler, autocast
 import timm
 import spacy
 import numpy as np

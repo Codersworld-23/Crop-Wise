@@ -1,4 +1,3 @@
-import altair as alt
 import os
 import requests
 import streamlit as st
@@ -17,7 +16,6 @@ import torchvision.transforms as transforms
 import torch.nn as nn
 from datetime import datetime, timedelta
 import statsmodels.api as sm
-import time
 
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
@@ -26,7 +24,6 @@ st.set_page_config(page_title="CropWise", layout="wide")
 st.title("🌾 Welcome To CropWise")
 
 load_dotenv()
-api_key = os.getenv("GROQ_API_KEY")
 
 
 # ----- Image Upload Section -----
@@ -136,8 +133,21 @@ if uploaded_image:
             "Content-Type": "application/json"
         }
 
+        model_name = "llama-3.3-70b-versatile"
+        try:
+            models_resp = requests.get("https://api.groq.com/openai/v1/models", headers=headers, timeout=5)
+            if models_resp.ok:
+                available = [
+                    m["id"] for m in models_resp.json().get("data", [])
+                    if not any(x in m["id"].lower() for x in ("whisper", "guard", "orpheus", "tts"))
+                ]
+                if available and model_name not in available:
+                    model_name = available[0]
+        except requests.exceptions.RequestException:
+            pass
+
         payload = {
-            "model": "llama3-8b-8192",
+            "model": model_name,
             "messages": [
                 {"role": "system", "content": "You are an expert agronomist."},
                 {"role": "user", "content": prompt}
@@ -153,7 +163,8 @@ if uploaded_image:
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"]
         except requests.exceptions.RequestException as e:
-            st.error(f"⚠️ Groq API Error: {str(e)}")
+            detail = e.response.text if getattr(e, "response", None) is not None else ""
+            st.error(f"⚠️ Groq API Error: {e} {detail}")
             return None
 
 
@@ -511,35 +522,6 @@ elif selected_tab == "Weather Analytics":
 # ===== CROP MARKET ANALYTICS =====
 elif selected_tab == "Crop Market vs Geostatistics":
 
-    # Retry wrapper function to handle slow or flaky responses
-    def robust_post_request(url, headers, payload, retries=3, timeout=10, delay=2):
-        for attempt in range(retries):
-            try:
-                response = requests.post(url, headers=headers, data=payload, timeout=timeout)
-                if response.status_code == 200:
-                    return response
-                else:
-                    st.warning(f"Attempt {attempt+1}: Received status {response.status_code}")
-            except requests.exceptions.Timeout:
-                st.warning(f"Attempt {attempt+1}: Timeout error. Retrying...")
-            except requests.exceptions.RequestException as e:
-                st.warning(f"Attempt {attempt+1}: Request failed: {e}")
-            time.sleep(delay)
-        return None
-
-
-    # Base URL and AJAX endpoints
-    base_url = "https://enam.gov.in/web/"
-    trade_data_url = base_url + "Ajax_ctrl/trade_data_list"
-    commodity_url = base_url + "Ajax_ctrl/commodity_list"
-
-    # Headers for HTTP requests
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "X-Requested-With": "XMLHttpRequest"
-    }
-
     # Load IndianCities.csv
     @st.cache_data
     def load_cities():
@@ -558,52 +540,133 @@ elif selected_tab == "Crop Market vs Geostatistics":
         cities_df = load_cities()
         return sorted(cities_df[cities_df["State"] == state]["City"].tolist())
 
-    # Fetch commodity list based on filters
-    def fetch_commodity_list(state_name, apmc_name, from_date, to_date):
-        payload = {
-            "language": "en",
-            "stateName": state_name,
-            "apmcName": apmc_name,
-            "fromDate": from_date,
-            "toDate": to_date
-        }
-        response = robust_post_request(commodity_url, headers, payload)
-        if response:
-            try:
-                data = response.json()
-                if data.get("status") == 200:
-                    return [item["commodity"] for item in data.get("data", [])]
-                else:
-                    st.warning("Commodity data fetch failed. Status not 200.")
-            except Exception as e:
-                st.error(f"Failed to parse commodity JSON: {e}")
-        else:
-            st.error("Failed to fetch commodity data after retries.")
-        return []
+    def _market_matches_apmc(market_name, apmc_name):
+        market = str(market_name).strip().lower().removesuffix(" apmc").strip()
+        apmc = apmc_name.strip().lower()
+        market_key = market.replace(" ", "")
+        apmc_key = apmc.replace(" ", "")
+        return market_key in {apmc_key, f"{apmc_key}city", f"{apmc_key}city({apmc_key})"}
 
+    MANDI_API_URL = "https://api.dharun.dev/v1/mandi"
+
+    def _mandi_api_get(params):
+        try:
+            resp = requests.get(MANDI_API_URL, params=params, timeout=(5, 15))
+            resp.raise_for_status()
+            payload = resp.json()
+        except requests.exceptions.RequestException as exc:
+            st.warning(f"Live mandi API request failed ({type(exc).__name__}).")
+            return None
+        except ValueError:
+            st.warning("Live mandi API returned invalid JSON.")
+            return None
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            st.warning("Live mandi API returned an unexpected response.")
+            return None
+        return payload["data"]
+
+    def _fallback_market_df(state_name="", apmc_name="", commodity_name=""):
+        rows = [
+            {"state": "Haryana", "apmc": "Rohtak", "commodity": "Tomato", "min_price": 1450, "max_price": 1980, "modal_price": 1720, "commodity_arrivals": 280, "commodity_traded": 255, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Haryana", "apmc": "Rohtak", "commodity": "Wheat", "min_price": 2280, "max_price": 2510, "modal_price": 2400, "commodity_arrivals": 520, "commodity_traded": 490, "Commodity_Uom": "Quintal", "created_at": "2025-04-09"},
+            {"state": "Haryana", "apmc": "Karnal", "commodity": "Rice", "min_price": 3100, "max_price": 3480, "modal_price": 3290, "commodity_arrivals": 460, "commodity_traded": 440, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Haryana", "apmc": "Hisar", "commodity": "Cotton", "min_price": 6850, "max_price": 7420, "modal_price": 7140, "commodity_arrivals": 350, "commodity_traded": 330, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Haryana", "apmc": "Hisar", "commodity": "Wheat", "min_price": 2260, "max_price": 2490, "modal_price": 2380, "commodity_arrivals": 610, "commodity_traded": 580, "Commodity_Uom": "Quintal", "created_at": "2025-04-09"},
+            {"state": "Haryana", "apmc": "Ambala", "commodity": "Maize", "min_price": 2080, "max_price": 2350, "modal_price": 2210, "commodity_arrivals": 320, "commodity_traded": 305, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Haryana", "apmc": "Panipat", "commodity": "Paddy", "min_price": 2500, "max_price": 2820, "modal_price": 2680, "commodity_arrivals": 410, "commodity_traded": 390, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Uttar Pradesh", "apmc": "Lucknow", "commodity": "Wheat", "min_price": 2250, "max_price": 2480, "modal_price": 2360, "commodity_arrivals": 420, "commodity_traded": 395, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Uttar Pradesh", "apmc": "Kanpur", "commodity": "Potato", "min_price": 1100, "max_price": 1450, "modal_price": 1280, "commodity_arrivals": 610, "commodity_traded": 580, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Gujarat", "apmc": "Ahmedabad", "commodity": "Cotton", "min_price": 6800, "max_price": 7350, "modal_price": 7100, "commodity_arrivals": 310, "commodity_traded": 290, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Gujarat", "apmc": "Surat", "commodity": "Tomato", "min_price": 1400, "max_price": 1950, "modal_price": 1680, "commodity_arrivals": 275, "commodity_traded": 250, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Maharashtra", "apmc": "Pune", "commodity": "Onion", "min_price": 1550, "max_price": 2100, "modal_price": 1820, "commodity_arrivals": 540, "commodity_traded": 510, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Maharashtra", "apmc": "Nagpur", "commodity": "Cotton", "min_price": 6900, "max_price": 7400, "modal_price": 7150, "commodity_arrivals": 290, "commodity_traded": 270, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Punjab", "apmc": "Ludhiana", "commodity": "Wheat", "min_price": 2300, "max_price": 2520, "modal_price": 2410, "commodity_arrivals": 780, "commodity_traded": 740, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Andhra Pradesh", "apmc": "Kakinada", "commodity": "Rice", "min_price": 2950, "max_price": 3400, "modal_price": 3180, "commodity_arrivals": 460, "commodity_traded": 430, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Karnataka", "apmc": "Bengaluru", "commodity": "Tomato", "min_price": 1500, "max_price": 2050, "modal_price": 1780, "commodity_arrivals": 390, "commodity_traded": 365, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+            {"state": "Rajasthan", "apmc": "Jaipur", "commodity": "Maize", "min_price": 2050, "max_price": 2320, "modal_price": 2190, "commodity_arrivals": 340, "commodity_traded": 320, "Commodity_Uom": "Quintal", "created_at": "2025-04-10"},
+        ]
+        df = pd.DataFrame(rows)
+        if state_name and state_name != "All":
+            df = df[df["state"].str.lower() == state_name.lower()]
+        if apmc_name and apmc_name != "All":
+            df = df[df["apmc"].str.lower() == apmc_name.lower()]
+        if commodity_name and commodity_name != "All":
+            df = df[df["commodity"].str.lower() == commodity_name.lower()]
+        return df
+
+    # Fetch commodity list based on filters
+    def fetch_commodity_list(state_name, apmc_name):
+        params = {"limit": 1000}
+        if state_name and state_name != "All":
+            params["state"] = state_name
+        if apmc_name and apmc_name != "All":
+            params["district"] = apmc_name
+            params["market"] = apmc_name
+        records = _mandi_api_get(params)
+        if records is not None:
+            if apmc_name and apmc_name != "All":
+                records = [
+                    record for record in records
+                    if _market_matches_apmc(record.get("market", ""), apmc_name)
+                ]
+            commodities = sorted({r["commodity"] for r in records if r.get("commodity")})
+            if commodities:
+                return commodities
+        return sorted(_fallback_market_df(state_name, apmc_name)["commodity"].unique().tolist())
 
     # Fetch trade data
     def fetch_trade_data(state_name, apmc_name, commodity_name, from_date, to_date):
-        payload = {
-            "language": "en",
-            "stateName": state_name,
-            "apmcName": apmc_name,
-            "commodityName": commodity_name,
-            "fromDate": from_date,
-            "toDate": to_date
-        }
-        response = robust_post_request(trade_data_url, headers, payload)
-        if response:
-            try:
-                data = response.json()
-                if data.get("status") == 200:
-                    return pd.DataFrame(data.get("data", []))
-                else:
-                    st.warning("Trade data fetch failed. Status not 200.")
-            except Exception as e:
-                st.error(f"Failed to parse trade JSON: {e}")
-        else:
-            st.error("Failed to fetch trade data after retries.")
+        requested_days = pd.date_range(from_date, to_date, freq="D")
+        if requested_days.empty:
+            st.error("The start date must be on or before the end date.")
+            return pd.DataFrame()
+
+        base_params = {"limit": 1000}
+        if state_name and state_name != "All":
+            base_params["state"] = state_name
+        if apmc_name and apmc_name != "All":
+            base_params["district"] = apmc_name
+            base_params["market"] = apmc_name
+        if commodity_name and commodity_name != "All":
+            base_params["commodity"] = commodity_name
+
+        records = []
+        api_failed = False
+        for day in requested_days:
+            params = {**base_params, "date": day.strftime("%Y-%m-%d")}
+            day_records = _mandi_api_get(params)
+            if day_records is None:
+                api_failed = True
+                break
+            records.extend(day_records)
+
+        if api_failed:
+            st.info("Showing sample market data because the live API is unavailable.")
+        elif not records:
+            st.info("No live mandi records matched those filters and dates.")
+            return pd.DataFrame()
+
+        if records and not api_failed:
+            df = pd.DataFrame(records).rename(columns={"market": "apmc", "date": "created_at"})
+            if state_name and state_name != "All":
+                df = df[df["state"].astype(str).str.strip().str.lower() == state_name.strip().lower()]
+            if apmc_name and apmc_name != "All":
+                if "district" in df.columns:
+                    df = df[df["district"].astype(str).str.strip().str.lower() == apmc_name.strip().lower()]
+                df = df[df["apmc"].apply(lambda market: _market_matches_apmc(market, apmc_name))]
+            if commodity_name and commodity_name != "All":
+                df = df[df["commodity"].astype(str).str.strip().str.lower() == commodity_name.strip().lower()]
+            if df.empty:
+                st.info("No live mandi records matched those exact filters and dates.")
+                return pd.DataFrame()
+            df["data_source"] = "Live Mandi API (Agmarknet data)"
+            return df
+
+        fallback_df = _fallback_market_df(state_name, apmc_name, commodity_name)
+        if not fallback_df.empty:
+            fallback_df["data_source"] = "Sample fallback"
+            return fallback_df
+        st.warning("No sample data is available for the selected state, city, and commodity.")
         return pd.DataFrame()
 
 
@@ -673,10 +736,9 @@ elif selected_tab == "Crop Market vs Geostatistics":
         
         # Fetch commodities
         commodities = fetch_commodity_list(state if state != "All" else "", 
-                                        city if city != "All" else "", 
-                                        from_date.strftime("%Y-%m-%d"), 
-                                        to_date.strftime("%Y-%m-%d"))
+                                        city if city != "All" else "")
         commodity = st.selectbox("Select Commodity", ["All"] + commodities)
+        st.caption("Live prices are sourced from Agmarknet via the Mandi API; historical records are available for the most recent 30 days.")
         
         # Fetch data button
         if st.button("Fetch Data"):
@@ -688,7 +750,10 @@ elif selected_tab == "Crop Market vs Geostatistics":
             
             if not trade_df.empty:
                 st.session_state["trade_df"] = trade_df
-                st.success("Data fetched successfully!")
+                if trade_df["data_source"].iloc[0].startswith("Live Mandi API"):
+                    st.success("Live market data fetched successfully from Agmarknet.")
+                else:
+                    st.warning("Sample data loaded; this is not live market data.")
             else:
                 st.error("No data found for the selected filters.")
                 st.session_state["trade_df"] = pd.DataFrame()
@@ -699,7 +764,8 @@ elif selected_tab == "Crop Market vs Geostatistics":
             
             # Convert price columns to numeric
             for col in ["min_price", "modal_price", "max_price", "commodity_arrivals", "commodity_traded"]:
-                trade_df[col] = pd.to_numeric(trade_df[col], errors="coerce")
+                if col in trade_df.columns:
+                    trade_df[col] = pd.to_numeric(trade_df[col], errors="coerce")
             
             # Clean APMC names
             trade_df["cleaned_apmc"] = trade_df["apmc"].apply(clean_apmc_name)
@@ -712,8 +778,11 @@ elif selected_tab == "Crop Market vs Geostatistics":
             
             # Display raw data
             st.subheader("Trade Data")
-            st.dataframe(trade_df[["state", "apmc", "commodity", "min_price", "modal_price", 
-                                "max_price", "commodity_arrivals", "commodity_traded", "Commodity_Uom", "created_at"]])
+            display_cols = [c for c in ["state", "apmc", "commodity", "min_price", "modal_price",
+                                        "max_price", "commodity_arrivals", "commodity_traded", "Commodity_Uom",
+                                        "created_at", "data_source"]
+                            if c in trade_df.columns]
+            st.dataframe(trade_df[display_cols])
             
             # Visualizations
             st.subheader("Visualizations")
@@ -734,12 +803,15 @@ elif selected_tab == "Crop Market vs Geostatistics":
 
             # Heatmap: Correlation between numerical variables
             st.subheader("Correlation Heatmap")
-            numeric_cols = ["min_price", "modal_price", "max_price", "commodity_arrivals", "commodity_traded"]
-            corr_matrix = trade_df[numeric_cols].corr()
-            fig, ax = plt.subplots()
-            sns.heatmap(corr_matrix, annot=True, cmap="coolwarm", vmin=-1, vmax=1, ax=ax)
-            ax.set_title("Correlation Heatmap of Trade Metrics")
-            st.pyplot(fig)
+            numeric_cols = [c for c in ["min_price", "modal_price", "max_price", "commodity_arrivals", "commodity_traded"] if c in trade_df.columns]
+            if len(numeric_cols) >= 2 and len(trade_df) > 1:
+                corr_matrix = trade_df[numeric_cols].corr()
+                fig, ax = plt.subplots()
+                sns.heatmap(corr_matrix, annot=True, cmap="coolwarm", vmin=-1, vmax=1, ax=ax)
+                ax.set_title("Correlation Heatmap of Trade Metrics")
+                st.pyplot(fig)
+            else:
+                st.info("Not enough data or numeric columns to compute a correlation heatmap.")
             
             # Box Plot: Modal price distribution
             if "modal_price" in trade_df.columns:

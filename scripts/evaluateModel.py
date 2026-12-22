@@ -4,7 +4,6 @@ import torchvision.datasets as datasets
 from torch.utils.data import DataLoader, Dataset
 import torch.nn as nn
 import torchvision.models as models # Explicitly import models
-from sklearn.preprocessing import LabelEncoder
 import joblib
 from tqdm import tqdm
 import os

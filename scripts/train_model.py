@@ -1,7 +1,5 @@
-import os
 import numpy as np
 import torch
-import torchvision
 import torchvision.transforms as transforms
 from torchvision import datasets, models
 import torch.nn as nn
@@ -75,7 +73,7 @@ class CropDiseaseDataset(Dataset):
         self.crop_labels = []
         self.disease_labels = []
 
-        for path, class_idx in self.dataset.samples:
+        for _, class_idx in self.dataset.samples:
             class_name = self.dataset.classes[class_idx]
             crop, disease = parse_folder_name(class_name)
             crops.append(crop)
@@ -88,7 +86,7 @@ class CropDiseaseDataset(Dataset):
         self.disease_encoder.fit(diseases)
 
         # Encode labels per sample
-        for path, class_idx in self.dataset.samples:
+        for _, class_idx in self.dataset.samples:
             class_name = self.dataset.classes[class_idx]
             crop, disease = parse_folder_name(class_name)
             self.crop_labels.append(np.asarray(self.crop_encoder.transform([crop]))[0])
@@ -129,14 +127,7 @@ def main():
     joblib.dump(dataset.crop_encoder, CROP_ENCODER_PATH)
     joblib.dump(dataset.disease_encoder, DISEASE_ENCODER_PATH)
 
-    # Split dataset
-    train_size = int(0.8 * len(dataset))
-    val_size = len(dataset) - train_size
-    train_set, val_set = torch.utils.data.random_split(dataset, [train_size, val_size])
-
-    # Optimized data loaders
-    train_loader = DataLoader(train_set, batch_size=BATCH_SIZE, shuffle=True, num_workers=4, pin_memory=True)
-    val_loader = DataLoader(val_set, batch_size=BATCH_SIZE, num_workers=4, pin_memory=True)
+    train_loader = DataLoader(dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=4, pin_memory=True)
 
     # Load model
     model = models.resnet18(weights='IMAGENET1K_V1')  
@@ -180,9 +171,13 @@ def main():
             correct_crops += (crop_output.argmax(1) == crop_labels).sum().item()
             correct_diseases += (disease_output.argmax(1) == disease_labels).sum().item()
 
-        crop_acc = correct_crops / len(train_set)
-        disease_acc = correct_diseases / len(train_set)
-        print(f"📉 Loss: {running_loss:.4f} | 🌾 Crop Acc: {crop_acc:.4f} | 🦠 Disease Acc: {disease_acc:.4f}")
+        crop_acc = correct_crops / len(dataset)
+        disease_acc = correct_diseases / len(dataset)
+        print(
+            f"📉 Loss: {running_loss / len(train_loader):.4f} | "
+            f"🌾 Crop Acc: {crop_acc:.4f} | "
+            f"🦠 Disease Acc: {disease_acc:.4f}"
+        )
 
     # Save model
     torch.save(model.state_dict(), MODEL_PATH)
