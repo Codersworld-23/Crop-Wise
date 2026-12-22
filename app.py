@@ -8,16 +8,26 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import scipy.stats as stats
 import plotly.express as px
+<<<<<<< HEAD
+=======
+from sklearn.linear_model import LinearRegression
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 from scripts.weather import get_weather
 from scripts.geolocation import get_coordinates
 from dotenv import load_dotenv
 from PIL import Image
 import torch
 import torchvision.transforms as transforms
+<<<<<<< HEAD
 import torch.nn as nn
 from datetime import datetime, timedelta
 import statsmodels.api as sm
 import time
+=======
+from torchvision import models
+import joblib
+import torch.nn as nn
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
@@ -29,6 +39,7 @@ load_dotenv()
 api_key = os.getenv("GROQ_API_KEY")
 
 
+<<<<<<< HEAD
 # # ----- Image Upload Section -----
 # uploaded_image = st.file_uploader("📷 Upload an image of the diseased crop", type=["jpg", "png"])
 
@@ -113,16 +124,26 @@ api_key = os.getenv("GROQ_API_KEY")
     
     
     
+=======
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 # ----- Image Upload Section -----
 uploaded_image = st.file_uploader("📷 Upload an image of the diseased crop", type=["jpg", "png"])
 
 if uploaded_image:
     st.image(uploaded_image, caption="Uploaded Image", use_container_width=True)
     
+<<<<<<< HEAD
     # Paths - UPDATED
     MODEL_PATH = "models/new_crop_disease_resnet18.pth"
     CROP_ENCODER_PATH = "models/new_crop_encoder.pkl"  # Changed filename
     DISEASE_ENCODER_PATH = "models/new_disease_encoder.pkl"  # Changed filename
+=======
+
+    # Paths
+    MODEL_PATH = "models/crop_disease_resnet18.pth"
+    CROP_ENCODER_PATH = "models/crop_label_encoder.pkl"
+    DISEASE_ENCODER_PATH = "models/disease_label_encoder.pkl"
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 
     # Set device and verify GPU
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -133,6 +154,7 @@ if uploaded_image:
     else:
         print("Warning: GPU not detected. Prediction will run on CPU, which is slower.")
 
+<<<<<<< HEAD
     # Load encoders - USING PICKLE NOW
     import pickle
     with open(CROP_ENCODER_PATH, "rb") as f:
@@ -143,11 +165,21 @@ if uploaded_image:
     # Define transform - UPDATED TO MATCH TRAINING (160x160)
     transform = transforms.Compose([
         transforms.Resize((160, 160)),  # Changed from 224 to 160
+=======
+    # Load encoders
+    crop_encoder = joblib.load(CROP_ENCODER_PATH)
+    disease_encoder = joblib.load(DISEASE_ENCODER_PATH)
+
+    # Define transform (same as training)
+    transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406],
                             [0.229, 0.224, 0.225])
     ])
 
+<<<<<<< HEAD
     # NEW MODEL CLASS - Must match training script exactly
     class DualHeadResNet(nn.Module):
         def __init__(self, backbone="resnet18", num_crops=10, num_diseases=15):
@@ -170,18 +202,48 @@ if uploaded_image:
     num_diseases = len(disease_encoder.classes_)
     
     model = DualHeadResNet(backbone="resnet18", num_crops=num_crops, num_diseases=num_diseases)
+=======
+    # Custom Fully Connected Layer (must match training script)
+    class CustomFC(nn.Module):
+        def __init__(self, in_features, num_crops, num_diseases):
+            super(CustomFC, self).__init__()
+            self.crop = nn.Linear(in_features, num_crops)
+            self.disease = nn.Linear(in_features, num_diseases)
+
+        def forward(self, x):
+            return {
+                "crop": self.crop(x),
+                "disease": self.disease(x)
+            }
+
+    # Load model
+    model = models.resnet18(weights=None)  # Use weights=None since we load custom weights
+    num_crops = len(crop_encoder.classes_)
+    num_diseases = len(disease_encoder.classes_)
+    in_features = model.fc.in_features
+    model.fc = CustomFC(in_features, num_crops, num_diseases)  # Use CustomFC instead of ModuleDict
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
     model.load_state_dict(torch.load(MODEL_PATH, map_location=device))
     model.to(device)
     model.eval()
 
+<<<<<<< HEAD
     # Image prediction - UPDATED OUTPUT FORMAT
+=======
+    # Image prediction
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
     image = Image.open(uploaded_image).convert("RGB")
     input_tensor = transform(image).unsqueeze(0).to(device, non_blocking=True)
 
     with torch.no_grad():
+<<<<<<< HEAD
         crop_output, disease_output = model(input_tensor)  # Returns tuple now, not dict
         
         # Get predictions
+=======
+        outputs = model(input_tensor)
+        crop_output, disease_output = outputs["crop"], outputs["disease"]
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
         pred_crop_idx = crop_output.argmax(1).item()
         pred_disease_idx = disease_output.argmax(1).item()
 
@@ -201,7 +263,11 @@ if uploaded_image:
     st.success(f"🟢 Crop: **{predicted_crop.title()}**")
     st.error(f"🔴 Disease: **{predicted_disease.title()}**")
     
+<<<<<<< HEAD
 
+=======
+    
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 
     # ----- AI-Based Treatment Advisory -----
     st.markdown("### 💊 AI-Based Treatment Advisory")
@@ -594,6 +660,25 @@ elif selected_tab == "Weather Analytics":
 
 # ===== CROP MARKET ANALYTICS =====
 elif selected_tab == "Crop Market vs Geostatistics":
+<<<<<<< HEAD
+=======
+    import streamlit as st
+    import pandas as pd
+    import requests
+    import json
+    from datetime import datetime, timedelta
+    import plotly.express as px
+    import plotly.graph_objects as go
+    import seaborn as sns
+    import matplotlib.pyplot as plt
+    import folium
+    from streamlit_folium import st_folium
+    from folium.plugins import HeatMap
+    from scipy import stats
+    import statsmodels.api as sm
+    import numpy as np
+    import time
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3
 
     # Retry wrapper function to handle slow or flaky responses
     def robust_post_request(url, headers, payload, retries=3, timeout=10, delay=2):
@@ -960,4 +1045,8 @@ elif selected_tab == "Crop Market vs Geostatistics":
 
 # ----- Footer -----
 st.markdown("---")
+<<<<<<< HEAD
 st.caption("© 2025 Crop Disease Analytics | Built with Streamlit")
+=======
+st.caption("© 2025 Crop Disease Analytics | Built with Streamlit")
+>>>>>>> c5937514fbc660a463620774d82d8606b7a207d3

@@ -129,8 +129,8 @@ class CropDiseaseDataset(Dataset):
     def __len__(self):
         return len(self.samples_with_valid_labels) # Only return count of successfully processed samples
 
-    def __getitem__(self, idx):
-        original_idx, crop_label, disease_label = self.samples_with_valid_labels[idx]
+    def __getitem__(self, index):
+        original_idx, crop_label, disease_label = self.samples_with_valid_labels[index]
         img, _ = self.dataset[original_idx] # Get image from original ImageFolder dataset
         return img, crop_label, disease_label
 
@@ -165,7 +165,7 @@ def evaluate():
             print(f"Error: No valid samples found in {VALIDATION_DATA_DIR} after parsing and encoding. Check folder names and encoder content.")
             return # Exit if no samples to evaluate
         
-        val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=os.cpu_count(), pin_memory=True) # No shuffle for evaluation
+        val_loader = DataLoader(val_dataset, batch_size=BATCH_SIZE, shuffle=False, num_workers=os.cpu_count() or 0, pin_memory=True) # No shuffle for evaluation
         
     except Exception as e:
         print(f"Failed to load validation dataset or encoders: {e}")
@@ -182,7 +182,7 @@ def evaluate():
         num_diseases = len(val_dataset.disease_encoder.classes_)
         
         in_features = model.fc.in_features
-        model.fc = CustomFC(in_features, num_crops, num_diseases) # Replace with your custom head
+        model.fc = CustomFC(in_features, num_crops, num_diseases)  # type: ignore[assignment] # Replace with your custom head
         
         # Load your trained weights
         model.load_state_dict(torch.load(MODEL_PATH, map_location=device))

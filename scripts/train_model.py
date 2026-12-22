@@ -1,4 +1,5 @@
 import os
+import numpy as np
 import torch
 import torchvision
 import torchvision.transforms as transforms
@@ -90,15 +91,15 @@ class CropDiseaseDataset(Dataset):
         for path, class_idx in self.dataset.samples:
             class_name = self.dataset.classes[class_idx]
             crop, disease = parse_folder_name(class_name)
-            self.crop_labels.append(self.crop_encoder.transform([crop])[0])
-            self.disease_labels.append(self.disease_encoder.transform([disease])[0])
+            self.crop_labels.append(np.asarray(self.crop_encoder.transform([crop]))[0])
+            self.disease_labels.append(np.asarray(self.disease_encoder.transform([disease]))[0])
 
     def __len__(self):
         return len(self.dataset)
 
-    def __getitem__(self, idx):
-        img, _ = self.dataset[idx]
-        return img, self.crop_labels[idx], self.disease_labels[idx]
+    def __getitem__(self, index):
+        img, _ = self.dataset[index]
+        return img, self.crop_labels[index], self.disease_labels[index]
 
 # ---------- Custom Fully Connected Layer ---------- #
 class CustomFC(nn.Module):
@@ -145,7 +146,7 @@ def main():
     in_features = model.fc.in_features
     num_crops = len(dataset.crop_encoder.classes_)
     num_diseases = len(dataset.disease_encoder.classes_)
-    model.fc = CustomFC(in_features, num_crops, num_diseases)  # Use custom FC layer
+    model.fc = CustomFC(in_features, num_crops, num_diseases)  # type: ignore[assignment]  # Use custom FC layer
 
     model = model.to(device)
     criterion = nn.CrossEntropyLoss()

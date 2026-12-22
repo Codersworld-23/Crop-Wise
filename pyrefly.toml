@@ -1,0 +1,7 @@
+search-path = [".", "scripts"]
+site-package-path = [".venv/Lib/site-packages"]
+project-excludes = ["env/**", ".venv/**"]
+
+[errors]
+untyped-import = false
+implicit-import = false

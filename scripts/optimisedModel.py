@@ -121,11 +121,11 @@ class CropDiseaseDataset(Dataset):
     def __len__(self):
         return len(self.dataset)
 
-    def __getitem__(self, idx):
+    def __getitem__(self, index):
         if hasattr(self.dataset, 'samples'):
-            path, _ = self.dataset.samples[idx]
+            path, _ = self.dataset.samples[index]
         else:
-            actual_idx = self.dataset.indices[idx]
+            actual_idx = self.dataset.indices[index]
             path, _ = self.dataset.dataset.samples[actual_idx]
         
         folder_name = os.path.basename(os.path.dirname(path))
@@ -177,7 +177,7 @@ def train_one_epoch(model, loader, optimizer, scaler, criterion_crop, criterion_
 
         optimizer.zero_grad()
         
-        with autocast():
+        with torch.amp.autocast('cuda'):
             crop_out, disease_out = model(imgs)
             loss = criterion_crop(crop_out, crop_labels) + criterion_disease(disease_out, disease_labels)
         
@@ -272,8 +272,8 @@ def main():
     # Compute class weights
     crop_encoded = crop_encoder.transform(all_crop)
     disease_encoded = disease_encoder.transform(all_disease)
-    crop_weights = compute_class_weight("balanced", classes=np.unique(crop_encoded), y=crop_encoded)
-    disease_weights = compute_class_weight("balanced", classes=np.unique(disease_encoded), y=disease_encoded)
+    crop_weights = compute_class_weight("balanced", classes=np.unique(np.asarray(crop_encoded)), y=crop_encoded)
+    disease_weights = compute_class_weight("balanced", classes=np.unique(np.asarray(disease_encoded)), y=disease_encoded)
     
     criterion_crop = nn.CrossEntropyLoss(weight=torch.tensor(crop_weights, dtype=torch.float).to(DEVICE))
     criterion_disease = nn.CrossEntropyLoss(weight=torch.tensor(disease_weights, dtype=torch.float).to(DEVICE))
@@ -308,7 +308,7 @@ def main():
     # Optimizer
     optimizer = optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=1e-4)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
-    scaler = GradScaler()
+    scaler = torch.amp.GradScaler('cuda')
     
     # Training loop
     best_loss = float('inf')
