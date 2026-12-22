@@ -8,16 +8,16 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import scipy.stats as stats
 import plotly.express as px
-from sklearn.linear_model import LinearRegression
 from scripts.weather import get_weather
 from scripts.geolocation import get_coordinates
 from dotenv import load_dotenv
 from PIL import Image
 import torch
 import torchvision.transforms as transforms
-from torchvision import models
-import joblib
 import torch.nn as nn
+from datetime import datetime, timedelta
+import statsmodels.api as sm
+import time
 
 os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 
@@ -594,22 +594,6 @@ elif selected_tab == "Weather Analytics":
 
 # ===== CROP MARKET ANALYTICS =====
 elif selected_tab == "Crop Market vs Geostatistics":
-    import streamlit as st
-    import pandas as pd
-    import requests
-    import json
-    from datetime import datetime, timedelta
-    import plotly.express as px
-    import plotly.graph_objects as go
-    import seaborn as sns
-    import matplotlib.pyplot as plt
-    import folium
-    from streamlit_folium import st_folium
-    from folium.plugins import HeatMap
-    from scipy import stats
-    import statsmodels.api as sm
-    import numpy as np
-    import time
 
     # Retry wrapper function to handle slow or flaky responses
     def robust_post_request(url, headers, payload, retries=3, timeout=10, delay=2):
