@@ -10,6 +10,7 @@ import plotly.express as px
 from scripts.weather import get_weather
 from scripts.geolocation import get_coordinates
 from dotenv import load_dotenv
+from streamlit.errors import StreamlitSecretNotFoundError
 from PIL import Image
 import torch
 import torchvision.transforms as transforms
@@ -24,6 +25,13 @@ st.set_page_config(page_title="CropWise", layout="wide")
 st.title("🌾 Welcome To CropWise")
 
 load_dotenv()
+
+def get_groq_setting(name, default=""):
+    try:
+        secret_value = st.secrets.get(name, "")
+    except StreamlitSecretNotFoundError:
+        secret_value = ""
+    return str(secret_value or os.getenv(name, default)).strip()
 
 
 # ----- Image Upload Section -----
@@ -128,43 +136,80 @@ if uploaded_image:
     - Cultural control methods
     - Resistance management tips"""
 
+        api_key = get_groq_setting("GROQ_API_KEY")
+        if not api_key:
+            st.error("Groq API key is missing. Configure GROQ_API_KEY in Streamlit Cloud Secrets or your local .env file.")
+            return None
+
         headers = {
-            "Authorization": f"Bearer {os.getenv('GROQ_API_KEY')}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json"
         }
 
-        model_name = "llama-3.3-70b-versatile"
-        try:
-            models_resp = requests.get("https://api.groq.com/openai/v1/models", headers=headers, timeout=5)
-            if models_resp.ok:
-                available = [
-                    m["id"] for m in models_resp.json().get("data", [])
-                    if not any(x in m["id"].lower() for x in ("whisper", "guard", "orpheus", "tts"))
-                ]
-                if available and model_name not in available:
-                    model_name = available[0]
-        except requests.exceptions.RequestException:
-            pass
-
-        payload = {
-            "model": model_name,
-            "messages": [
-                {"role": "system", "content": "You are an expert agronomist."},
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.7,
-            "max_tokens": 512,
-            "top_p": 1,
-            "stop": None
-        }
+        default_model = "openai/gpt-oss-20b"
+        model_name = get_groq_setting("GROQ_MODEL", default_model) or default_model
+        attempted_model = model_name
 
         try:
-            response = requests.post("https://api.groq.com/openai/v1/chat/completions", headers=headers, json=payload)
-            response.raise_for_status()
-            return response.json()["choices"][0]["message"]["content"]
-        except requests.exceptions.RequestException as e:
-            detail = e.response.text if getattr(e, "response", None) is not None else ""
-            st.error(f"⚠️ Groq API Error: {e} {detail}")
+            def request_advisory(model):
+                payload = {
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": "You are an expert agronomist."},
+                        {"role": "user", "content": prompt}
+                    ],
+                    "temperature": 0.7,
+                    "max_tokens": 512,
+                    "top_p": 1,
+                    "stop": None
+                }
+                result = requests.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=(5, 30)
+                )
+                result.raise_for_status()
+                return result.json()["choices"][0]["message"]["content"]
+
+            try:
+                return request_advisory(model_name)
+            except requests.exceptions.HTTPError as exc:
+                if exc.response is None or exc.response.status_code != 404 or model_name == default_model:
+                    raise
+                try:
+                    error_info = exc.response.json().get("error", {})
+                except ValueError:
+                    error_info = {}
+                error_message = str(error_info.get("message", "")).lower()
+                if error_info.get("code") not in {"model_not_found", "not_found"} and "model" not in error_message:
+                    raise
+                st.warning(f"Configured Groq model '{model_name}' is unavailable; retrying with {default_model}.")
+                attempted_model = default_model
+                return request_advisory(default_model)
+        except requests.exceptions.HTTPError as exc:
+            status_code = exc.response.status_code if exc.response is not None else None
+            if status_code == 401:
+                st.error(
+                    "Groq rejected the API key (401). Replace GROQ_API_KEY in Streamlit Cloud "
+                    "App settings → Secrets, then restart/redeploy the app. For local runs, "
+                    "update the key in .env. Do not share the key in chat."
+                )
+            elif status_code == 429:
+                st.error("Groq rate limit or quota reached. Check the Groq account limits and try again later.")
+            elif status_code == 404:
+                st.error(
+                    f"Groq could not find or allow model '{attempted_model}'. Set GROQ_MODEL to a model "
+                    "available to your account, or remove that setting to use openai/gpt-oss-20b."
+                )
+            else:
+                st.error(f"Groq API returned HTTP {status_code}. Check the Groq model and account configuration.")
+            return None
+        except requests.exceptions.RequestException as exc:
+            st.error(f"Groq request failed ({type(exc).__name__}). Check network access and try again.")
+            return None
+        except (ValueError, KeyError, IndexError, TypeError):
+            st.error("Groq returned an unexpected response; no treatment advice was displayed.")
             return None
 
 
